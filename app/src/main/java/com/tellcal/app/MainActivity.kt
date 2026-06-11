@@ -3,7 +3,6 @@ package com.tellcal.app
 import android.os.Bundle
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
-import android.widget.CalendarView
 import android.widget.EditText
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
@@ -16,18 +15,20 @@ import com.tellcal.app.data.EventStore
 import com.tellcal.app.parser.NaturalLanguageParser
 import com.tellcal.app.parser.ParsedEvent
 import java.time.LocalDate
-import java.time.ZoneId
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var store: EventStore
     private lateinit var adapter: EventAdapter
-    private lateinit var calendarView: CalendarView
+    private lateinit var monthView: MonthView
+    private lateinit var monthLabel: TextView
     private lateinit var dayHeader: TextView
     private lateinit var emptyView: TextView
     private lateinit var input: EditText
 
+    private var currentMonth: YearMonth = YearMonth.now()
     private var selectedDate: LocalDate = LocalDate.now()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,10 +37,13 @@ class MainActivity : AppCompatActivity() {
 
         store = EventStore(this)
 
-        calendarView = findViewById(R.id.calendarView)
+        monthView = findViewById(R.id.monthView)
+        monthLabel = findViewById(R.id.monthLabel)
         dayHeader = findViewById(R.id.dayHeader)
         emptyView = findViewById(R.id.emptyView)
         input = findViewById(R.id.eventInput)
+        val prevMonth: Button = findViewById(R.id.prevMonth)
+        val nextMonth: Button = findViewById(R.id.nextMonth)
         val addButton: Button = findViewById(R.id.addButton)
         val recycler: RecyclerView = findViewById(R.id.eventList)
 
@@ -47,8 +51,17 @@ class MainActivity : AppCompatActivity() {
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.adapter = adapter
 
-        calendarView.setOnDateChangeListener { _, year, month, day ->
-            selectedDate = LocalDate.of(year, month + 1, day)
+        monthView.onDateSelected = { date ->
+            selectedDate = date
+            currentMonth = YearMonth.from(date)
+            refresh()
+        }
+        prevMonth.setOnClickListener {
+            currentMonth = currentMonth.minusMonths(1)
+            refresh()
+        }
+        nextMonth.setOnClickListener {
+            currentMonth = currentMonth.plusMonths(1)
             refresh()
         }
 
@@ -82,10 +95,7 @@ class MainActivity : AppCompatActivity() {
         input.setText("")
 
         selectedDate = parsed.start.toLocalDate()
-        calendarView.date = selectedDate
-            .atStartOfDay(ZoneId.systemDefault())
-            .toInstant()
-            .toEpochMilli()
+        currentMonth = YearMonth.from(selectedDate)
         refresh()
 
         Snackbar.make(
@@ -97,10 +107,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun describeWhen(parsed: ParsedEvent): String {
         val day = DAY_FORMAT.format(parsed.start)
-        return if (parsed.allDay) {
-            getString(R.string.when_all_day, day)
-        } else {
-            getString(
+        return when {
+            parsed.allDay && parsed.end.toLocalDate().isAfter(parsed.start.toLocalDate()) ->
+                getString(R.string.when_multi_day, day, DAY_FORMAT.format(parsed.end))
+            parsed.allDay -> getString(R.string.when_all_day, day)
+            else -> getString(
                 R.string.when_timed,
                 day,
                 TIME_FORMAT.format(parsed.start),
@@ -122,6 +133,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refresh() {
+        monthLabel.text = MONTH_FORMAT.format(currentMonth)
+        // A week of slack on both sides covers the leading/trailing days of
+        // adjacent months shown in the grid.
+        val monthEvents = store.eventsBetween(
+            currentMonth.atDay(1).minusDays(7),
+            currentMonth.atEndOfMonth().plusDays(8)
+        )
+        monthView.setData(currentMonth, selectedDate, monthEvents)
+
         dayHeader.text = HEADER_FORMAT.format(selectedDate)
         val events = store.eventsOn(selectedDate)
         adapter.submit(events)
@@ -129,6 +149,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private val MONTH_FORMAT = DateTimeFormatter.ofPattern("MMMM yyyy")
         private val HEADER_FORMAT = DateTimeFormatter.ofPattern("EEEE, MMMM d")
         private val DAY_FORMAT = DateTimeFormatter.ofPattern("EEE, MMM d")
         private val TIME_FORMAT = DateTimeFormatter.ofPattern("h:mm a")

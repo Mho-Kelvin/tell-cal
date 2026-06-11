@@ -46,9 +46,12 @@ class EventStore(context: Context) :
     }
 
     /** Events overlapping the given calendar day, all-day events first. */
-    fun eventsOn(date: LocalDate): List<Event> {
-        val dayStart = Event.toEpochMillis(date.atStartOfDay())
-        val dayEnd = Event.toEpochMillis(date.plusDays(1).atStartOfDay())
+    fun eventsOn(date: LocalDate): List<Event> = eventsBetween(date, date.plusDays(1))
+
+    /** Events overlapping [fromInclusive, toExclusive), all-day events first. */
+    fun eventsBetween(fromInclusive: LocalDate, toExclusive: LocalDate): List<Event> {
+        val dayStart = Event.toEpochMillis(fromInclusive.atStartOfDay())
+        val dayEnd = Event.toEpochMillis(toExclusive.atStartOfDay())
         val events = mutableListOf<Event>()
         readableDatabase.query(
             TABLE,

@@ -3,11 +3,16 @@
     <string name="app_name">TellCal</string>
     <string name="input_hint">e.g. Lunch with Sam tomorrow at 1pm</string>
     <string name="add">Add</string>
+    <string name="previous_month">Previous month</string>
+    <string name="next_month">Next month</string>
+    <string name="chevron_left">‹</string>
+    <string name="chevron_right">›</string>
     <string name="no_events">No events on this day</string>
     <string name="all_day">All day</string>
     <string name="time_range">%1$s – %2$s</string>
     <string name="added_event">Added “%1$s” %2$s</string>
     <string name="when_all_day">on %1$s (all day)</string>
+    <string name="when_multi_day">%1$s – %2$s</string>
     <string name="when_timed">on %1$s, %2$s – %3$s</string>
     <string name="parse_hint">Try something like “Dentist next Friday at 3pm”</string>
     <string name="delete_title">Delete event</string>

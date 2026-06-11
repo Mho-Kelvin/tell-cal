@@ -164,6 +164,48 @@ class NaturalLanguageParserTest {
     }
 
     @Test
+    fun multiDayMonthRange() {
+        val e = parse("Offsite june 15-17")
+        assertEquals("Offsite", e.title)
+        assertTrue(e.allDay)
+        assertEquals(LocalDateTime.of(2026, 6, 15, 0, 0), e.start)
+        assertEquals(LocalDateTime.of(2026, 6, 17, 23, 59), e.end)
+    }
+
+    @Test
+    fun multiDayRangeAcrossMonths() {
+        val e = parse("Vacation from june 29 to july 3")
+        assertEquals("Vacation", e.title)
+        assertEquals(LocalDateTime.of(2026, 6, 29, 0, 0), e.start)
+        assertEquals(LocalDateTime.of(2026, 7, 3, 23, 59), e.end)
+    }
+
+    @Test
+    fun multiDayRangeAcrossYears() {
+        val e = parse("Ski trip dec 30 to jan 2")
+        assertEquals("Ski trip", e.title)
+        assertEquals(LocalDateTime.of(2026, 12, 30, 0, 0), e.start)
+        assertEquals(LocalDateTime.of(2027, 1, 2, 23, 59), e.end)
+    }
+
+    @Test
+    fun multiDayWeekdayRange() {
+        // From Thursday Jun 11: soonest Monday is Jun 15, Wednesday after it Jun 17.
+        val e = parse("Team retreat monday to wednesday at the lake")
+        assertEquals("Team retreat at the lake", e.title)
+        assertEquals(LocalDateTime.of(2026, 6, 15, 0, 0), e.start)
+        assertEquals(LocalDateTime.of(2026, 6, 17, 23, 59), e.end)
+    }
+
+    @Test
+    fun timeRangeStillWinsWithoutMonthName() {
+        // No month name: "6pm to 7:30pm" stays a same-day time range.
+        val e = parse("Yoga 6pm to 7:30pm")
+        assertFalse(e.allDay)
+        assertEquals(LocalDateTime.of(2026, 6, 11, 18, 0), e.start)
+    }
+
+    @Test
     fun blankInputReturnsNull() {
         assertNull(NaturalLanguageParser.parse("   ", now))
         assertNull(NaturalLanguageParser.parse("", now))

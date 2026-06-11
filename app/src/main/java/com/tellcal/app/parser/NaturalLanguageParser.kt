@@ -23,6 +23,8 @@ data class ParsedEvent(
  *   "Yoga from 6pm to 7:30pm"
  *   "Conference all day on 3/15"
  *   "Party on the 4th of July"
+ *   "Offsite June 15-17"
+ *   "Team retreat monday to wednesday"
  *
  * Conventions:
  *  - A bare hour 1–7 is read as PM, 8–12 as AM ("at 5" -> 17:00, "at 9" -> 09:00).
@@ -43,14 +45,27 @@ object NaturalLanguageParser {
 
         val allDayRequested = src.consume(ALL_DAY) != null
 
-        // Order matters: ranges first so "from 2pm to 4pm" is not read as a
-        // single time, dates before single times so "june 15" is not read
-        // as an hour.
+        // Order matters: date ranges first so "june 15 to 17" is not read as
+        // a 15:00-17:00 time range, time ranges before single times so
+        // "from 2pm to 4pm" is not read as one time, dates before single
+        // times so "june 15" is not read as an hour.
+        val dateRange = parseDateRange(src, today)
         val range = parseTimeRange(src)
         val dateResult = parseDate(src, today)
         val singleTime = if (range == null) parseSingleTime(src) else null
         val dayPart = parseDayPart(src)
         val durationMinutes = parseDuration(src)
+
+        // A date range is a multi-day all-day event; any stray time tokens
+        // were still consumed above so they don't pollute the title.
+        if (dateRange != null) {
+            return ParsedEvent(
+                cleanTitle(src.remainder()),
+                dateRange.first.atStartOfDay(),
+                dateRange.second.atTime(23, 59),
+                allDay = true
+            )
+        }
 
         var startTime: LocalTime? = range?.first ?: singleTime ?: dayPart ?: dateResult?.impliedTime
         if (allDayRequested) startTime = null
@@ -79,6 +94,39 @@ object NaturalLanguageParser {
         }
 
         return ParsedEvent(cleanTitle(src.remainder()), start, end, allDay)
+    }
+
+    // ----------------------------------------------------------- date ranges
+
+    private fun parseDateRange(src: Source, today: LocalDate): Pair<LocalDate, LocalDate>? {
+        var result: Pair<LocalDate, LocalDate>? = null
+        src.consumeWhere(MONTH_DAY_RANGE) { m ->
+            result = monthDayRange(m, today)
+            result != null
+        }
+        result?.let { return it }
+
+        src.consume(WEEKDAY_RANGE)?.let { m ->
+            val from = WEEKDAY_BY_PREFIX.getValue(m.groupValues[1].take(3))
+            val to = WEEKDAY_BY_PREFIX.getValue(m.groupValues[2].take(3))
+            val start = today.with(TemporalAdjusters.nextOrSame(from))
+            val end = start.with(TemporalAdjusters.nextOrSame(to))
+            return start to end
+        }
+        return null
+    }
+
+    private fun monthDayRange(m: MatchResult, today: LocalDate): Pair<LocalDate, LocalDate>? {
+        val month1 = MONTH_BY_PREFIX[m.groupValues[1].take(3)] ?: return null
+        val day1 = m.groupValues[2].toIntOrNull() ?: return null
+        val month2 = m.groupValues[3].ifEmpty { m.groupValues[1] }
+            .take(3).let { MONTH_BY_PREFIX[it] } ?: return null
+        val day2 = m.groupValues[4].toIntOrNull() ?: return null
+        val year = m.groupValues[5].toIntOrNull()
+        val start = monthDayDate(month1, day1, year, today) ?: return null
+        var end = runCatching { LocalDate.of(start.year, month2, day2) }.getOrNull() ?: return null
+        if (end.isBefore(start)) end = end.plusYears(1) // "dec 30 to jan 2"
+        return start to end
     }
 
     // ---------------------------------------------------------------- dates
@@ -336,6 +384,12 @@ object NaturalLanguageParser {
         """\b(?:on\s+)?(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?($MONTHS)\b(?:,?\s+(\d{4}))?"""
     )
     private val SLASH_DATE = Regex("""\b(?:on\s+)?(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b""")
+    private val MONTH_DAY_RANGE = Regex(
+        """\b(?:from\s+)?($MONTHS)\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s*(?:to|until|till|through|thru|–|-)\s*(?:($MONTHS)\.?\s+)?(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b"""
+    )
+    private val WEEKDAY_RANGE = Regex(
+        """\b(?:from\s+)?($WEEKDAYS)\s*(?:to|until|till|through|thru|–|-)\s*($WEEKDAYS)\b"""
+    )
 
     private val TIME_RANGE = Regex(
         """\b(from\s+)?(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\s*(to|until|till|–|-)\s*(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\b"""

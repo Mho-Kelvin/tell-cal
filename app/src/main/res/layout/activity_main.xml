@@ -11,8 +11,39 @@
         android:layout_height="?attr/actionBarSize"
         app:title="@string/app_name" />
 
-    <CalendarView
-        android:id="@+id/calendarView"
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/prevMonth"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="48dp"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/previous_month"
+            android:text="@string/chevron_left" />
+
+        <TextView
+            android:id="@+id/monthLabel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+        <Button
+            android:id="@+id/nextMonth"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="48dp"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/next_month"
+            android:text="@string/chevron_right" />
+    </LinearLayout>
+
+    <com.tellcal.app.MonthView
+        android:id="@+id/monthView"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 

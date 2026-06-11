@@ -9,6 +9,8 @@ Dentist next friday at 3:30pm for 45 minutes
 Yoga from 6pm to 7:30pm
 Party on the 4th of July
 Conference all day on 3/15
+Offsite June 15-17
+Team retreat monday to wednesday
 ```
 
 ## No internet, by design
@@ -30,9 +32,14 @@ aapt dump permissions app/build/outputs/apk/debug/app-debug.apk
 
 - **Natural language input** — type "Coffee with Ana tomorrow at 9" and tap
   Add; the parser extracts the title, date, time, and duration.
-- **Month calendar** with a per-day event list.
-- **Long-press an event** to delete it.
-- All-day events, time ranges ("from 2pm to 4pm"), durations ("for 45
+- **Month grid with event bars** — every event shows up in its day cell with
+  its (truncated) name; multi-day events render as a single bar spanning all
+  the days they cover, wrapping across week rows. Days with more events than
+  fit show "+N".
+- **Per-day event list** below the grid; tap a day to see its events,
+  long-press an event to delete it.
+- All-day events, multi-day ranges ("June 15-17", "monday to wednesday",
+  "dec 30 to jan 2"), time ranges ("from 2pm to 4pm"), durations ("for 45
   minutes", "for an hour and a half"), relative dates ("in 3 days",
   "next week"), weekdays ("next friday"), month names ("June 15",
   "4th of July"), and numeric dates ("3/15", "2026-07-04").
@@ -65,5 +72,4 @@ Requires JDK 17+ and the Android SDK (compileSdk 35). Min SDK is 26
 
 ## Not supported (yet)
 
-Recurring events ("every monday"), date ranges ("June 15-17"), and
-non-English input.
+Recurring events ("every monday") and non-English input.
